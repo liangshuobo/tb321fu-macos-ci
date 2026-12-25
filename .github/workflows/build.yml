@@ -1,4 +1,4 @@
-﻿name: build-macos27-port
+name: build-macos27-port
 
 on:
   workflow_dispatch:

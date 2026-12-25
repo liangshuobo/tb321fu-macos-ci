@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env python3
+#!/usr/bin/env python3
 """CI patches for Nothing1024/y700-gen3-macos on a 12+256 TB321FU (ZUXOS 1.1.10.138 / Android 15).
 
 Applied to the freshly cloned device repo before build_all.sh runs.
