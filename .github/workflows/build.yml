@@ -1,0 +1,116 @@
+name: build-macos27-port
+
+on:
+  workflow_dispatch:
+    inputs:
+      data_gib:
+        description: "APFS Data GiB (13 => 32 GiB sda17)"
+        default: "13"
+      tag:
+        description: "image tag"
+        default: "wave6_ci"
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 350
+    env:
+      W: ${{ github.workspace }}/ws
+      UNIXNU_IOS_VERSION: "27.3"
+      UNIXNU_IPSW_BUILD: "26C5035r"
+      UNIXNU_XNU_TARGET: "macosx"
+      UNIXNU_XNU_ARCH: "arm64e"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: ci
+
+      - name: disk
+        run: df -h / "$RUNNER_WORKSPACE" || true
+
+      - name: clone workspace
+        run: |
+          set -euo pipefail
+          mkdir -p "$W/refs"
+          git clone --depth 1 https://github.com/Nothing1024/y700-gen3-macos.git "$W/y700-gen3-macos"
+          git clone https://github.com/UniXNU/UniXNU.git "$W/refs/UniXNU"
+          git -C "$W/refs/UniXNU" checkout 0c1bac3d51a3009dca1708b15a5198f4b43d057a
+          git -C "$W/refs/UniXNU" submodule update --init --depth 1 || true
+          git clone https://github.com/loolooc/UniXNU-sm8650.git "$W/refs/UniXNU-sm8650"
+          git -C "$W/refs/UniXNU-sm8650" checkout 0ecf7ae0e65eae5f1771edf2c94d93b09b3cf0ef
+          git clone https://github.com/UniXNU/ShengUfs.git "$W/refs/ShengUfs"
+          git -C "$W/refs/ShengUfs" checkout 8f7ea0f20edef952a62233275c2e1ac659f281e2 || true
+          git clone --depth 1 https://github.com/UniXNU/UniXNU-sheng.git "$W/refs/UniXNU-sheng"
+          git clone --depth 1 https://github.com/UniXNU/Ath12kWifi.git "$W/refs/Ath12kWifi"
+          git clone --depth 1 https://github.com/UniXNU/QcaBluetooth.git "$W/refs/QcaBluetooth"
+          git clone --depth 1 https://github.com/UniXNU/QcomIris.git "$W/refs/QcomIris"
+          git clone --depth 1 https://github.com/UniXNU/NativeMetal.git "$W/refs/NativeMetal"
+          git clone --depth 1 https://github.com/VeloXNU/UniXNU-qvanise.git "$W/refs/UniXNU-qvanise"
+          git clone --depth 1 https://github.com/breezeczz/UniXNU-caihong.git "$W/refs/UniXNU-caihong"
+          git clone --depth 1 https://github.com/UniXNU/uefi-sheng.git "$W/mu-silicium"
+          tar -xzf "$GITHUB_WORKSPACE/ci/vendor_blobs.tar.gz" -C "$W"
+          mkdir -p "$W/vendor_blobs"
+          mv "$W/staged" "$W/vendor_extracted" "$W/vendor_blobs"/
+          ls -l "$W" "$W/refs"
+
+      - name: tools
+        run: |
+          set -euo pipefail
+          brew install llvm mtools meson ninja dtc cmake unifdef 2>&1 | tail -5
+          echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
+          "$(brew --prefix llvm)/bin/clang" --version | head -2
+          python3 --version
+          xcodebuild -version
+
+      - name: apply ci patches
+        run: python3 "$GITHUB_WORKSPACE/ci/apply_ci_patches.py" "$W"
+
+      - name: build
+        run: |
+          set -euo pipefail
+          export PATH="$(brew --prefix llvm)/bin:$PATH"
+          export TAG="${{ inputs.tag }}"
+          export TB321FU_DATA_GIB="${{ inputs.data_gib }}"
+          export UNIXNU_DEVICE="$W/y700-gen3-macos"
+          cd "$W"
+          bash "$GITHUB_WORKSPACE/ci/port_build/build_all.sh" 2>&1 | tee "$W/build_ci.log"
+
+      - name: split userdata image
+        if: always()
+        run: |
+          set -euo pipefail
+          IMG="$W/refs/UniXNU/out/tb321fu/macos-27.3-26C5035r/tb321fu_macos/userdata/userdata-root.img"
+          if [ -f "$IMG" ]; then
+            split -b 7G -d "$IMG" "$W/userdata-root.part"
+            ls -l "$W"/userdata-root.part*
+          fi
+          ls -l "$W/out_images" || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: boot-images
+          retention-days: 5
+          if-no-files-found: ignore
+          path: |
+            ${{ github.workspace }}/ws/out_images/*.img
+            ${{ github.workspace }}/ws/out_images/*.json
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: userdata-root
+          retention-days: 5
+          if-no-files-found: ignore
+          compression-level: 0
+          path: ${{ github.workspace }}/ws/userdata-root.part*
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-logs
+          retention-days: 5
+          if-no-files-found: ignore
+          path: |
+            ${{ github.workspace }}/ws/build_ci.log
+            ${{ github.workspace }}/ws/port_build/logs/*.log
