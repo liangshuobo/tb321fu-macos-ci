@@ -1,4 +1,4 @@
-name: build-macos27-port
+﻿name: build-macos27-port
 
 on:
   workflow_dispatch:
@@ -86,7 +86,7 @@ jobs:
       - name: tools
         run: |
           set -euo pipefail
-          brew install llvm mtools meson ninja dtc cmake unifdef 2>&1 | tail -3
+          brew install llvm mtools autoconf meson ninja dtc cmake unifdef 2>&1 | tail -3
           echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
           python3 --version; xcodebuild -version | head -2
 
@@ -141,3 +141,4 @@ jobs:
           path: |
             ${{ github.workspace }}/ws/build_ci.log
             ${{ github.workspace }}/ws/port_build/logs/*.log
+
