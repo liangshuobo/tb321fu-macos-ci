@@ -63,14 +63,19 @@ jobs:
           clone https://github.com/breezeczz/UniXNU-caihong.git "$W/refs/UniXNU-caihong" || exit 1
           clone https://github.com/UniXNU/uefi-sheng.git "$W/mu-silicium" sheng || exit 1
 
-          # SM8650 SoC feed: upstream repo is gone, use the cached tree from our own build
-          mkdir -p "$W/refs/UniXNU-sm8650"
+          # SM8650 SoC feed: upstream repo is gone, use the cached tree from our own build.
+          # Materialise it under BOTH its original directory name and the name local.toml expects.
           tmp=$(mktemp -d)
           tar -xzf "$GITHUB_WORKSPACE/ci/sm8650.tar.gz" -C "$tmp"
           top=$(find "$tmp" -maxdepth 1 -mindepth 1 -type d | head -1)
+          orig=$(basename "$top")
+          mkdir -p "$W/refs/$orig" "$W/refs/UniXNU-sm8650"
+          cp -a "$top"/. "$W/refs/$orig"/
           cp -a "$top"/. "$W/refs/UniXNU-sm8650"/
           rm -rf "$tmp"
-          echo "SoC tree files: $(find "$W/refs/UniXNU-sm8650" -type f | wc -l)"
+          echo "soc dirs: $orig / UniXNU-sm8650  files=$(find "$W/refs/UniXNU-sm8650" -type f | wc -l)"
+          ls -1b "$W/refs" | od -c | head -30
+          sed -n '1,40p' "$W/y700-gen3-macos/local.toml" | od -c | head -40
 
           # UEFI: uefi-sheng + the TB321FU platform overlay from the wzfh001 port
           mkdir -p "$W/mu-silicium/Platforms/Lenovo" "$W/mu-silicium/Resources/Configs"
@@ -141,4 +146,6 @@ jobs:
           path: |
             ${{ github.workspace }}/ws/build_ci.log
             ${{ github.workspace }}/ws/port_build/logs/*.log
+
+
 
