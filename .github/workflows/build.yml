@@ -69,11 +69,12 @@ jobs:
           tar -xzf "$GITHUB_WORKSPACE/ci/sm8650.tar.gz" -C "$tmp"
           top=$(find "$tmp" -maxdepth 1 -mindepth 1 -type d | head -1)
           orig=$(basename "$top")
-          mkdir -p "$W/refs/$orig" "$W/refs/UniXNU-sm8650"
+          mkdir -p "$W/refs/$orig" "$W/refs/UniXNU-sm8650-common"
           cp -a "$top"/. "$W/refs/$orig"/
-          cp -a "$top"/. "$W/refs/UniXNU-sm8650"/
+          cp -a "$top"/. "$W/refs/UniXNU-sm8650-common"/
           rm -rf "$tmp"
-          echo "soc dirs: $orig / UniXNU-sm8650  files=$(find "$W/refs/UniXNU-sm8650" -type f | wc -l)"
+          echo "soc dirs staged; files=$(find "$W/refs/UniXNU-sm8650-common" -type f | wc -l)"
+          test -f "$W/refs/UniXNU-sm8650-common/soc.toml"
           ls -1 "$W/refs" || true
 
           # UEFI: uefi-sheng + the TB321FU platform overlay from the wzfh001 port
@@ -162,6 +163,7 @@ jobs:
           path: |
             ${{ github.workspace }}/ws/build_ci.log
             ${{ github.workspace }}/ws/port_build/logs/*.log
+
 
 
 
