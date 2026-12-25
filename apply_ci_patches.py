@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 """CI patches for Nothing1024/y700-gen3-macos on a 12+256 TB321FU (ZUXOS 1.1.10.138 / Android 15).
 
 Applied to the freshly cloned device repo before build_all.sh runs.
@@ -23,8 +23,15 @@ ACTUAL = {
     "staged/wcn7850/Data20.msc": ("27a99ffef54d3af5958441c54ff27a2db29d38c6403b9f4505c4e8fa2eb54967", 1274052),
     "staged/wcn7850/amss20.bin": ("b96b0b22a03d5f4157184b9ec3b7c2ebdf6e8027f95ebce550bc7758f0cb31e0", 6422592),
 }
+ACTUAL.update({
+    "staged/wcn7850/bdwlan_prc_kirby.elf": ("51cf071cb73ed722bf9efea81d21e0270846eb65d6d57cd129ccbfab8cabeb27", 88860),
+    "staged/wcn7850/phy_ucode20.elf": ("7f269130c3d0a209e5c51f54c3bf40062e582d72242bc99dc73d45f1475ca270", 299660),
+    "staged/wcn7850/regdb.bin": ("84b55a5691d02b78b96face90b2ba69718a2e617434ffb888a4943b9d2ada5a5", 24278),
+})
 DROP = ("staged/bluetooth/hmtbtfw20.tlv", "staged/bluetooth/hmtbtfw20.ver",
-        "staged/bluetooth/hmtnv20.b0202", "staged/bluetooth/hmtnv20.b104")
+        "staged/bluetooth/hmtnv20.b0202", "staged/bluetooth/hmtnv20.b104",
+        "staged/bluetooth/hmtnv20_Kirby_prc.bin",
+        "staged/lpass/adsp.mbn", "staged/lpass/adsp_dtb.mbn")
 
 # ------------------------------------------------------------- 256 GB geometry
 OLD_LAST, NEW_LAST = 123365119, 57271890
@@ -100,3 +107,4 @@ for name in ("check-tb321fu-macos27-gate1.py", "check-tb321fu-prereqs.py",
     patch(p, pairs)
 
 print("== done")
+
