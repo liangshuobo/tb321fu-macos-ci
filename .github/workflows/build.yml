@@ -107,7 +107,24 @@ jobs:
           cd "$W"
           bash "$GITHUB_WORKSPACE/ci/port_build/build_all.sh" 2>&1 | tee "$W/build_ci.log"
 
-      - name: collect
+      - name: debug soc path
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import base64, os
+          W = os.environ['W']
+          def b(s): return base64.b64encode(s.encode()).decode()
+          try:
+              print("REFS:", b(str(sorted(os.listdir(os.path.join(W, 'refs'))))))
+          except Exception as e:
+              print("REFS ERR", e)
+          p = os.path.join(W, 'port_build', 'logs', 'defconfig.log')
+          if os.path.exists(p):
+              print("DEFLOG:", b(open(p, 'rb').read().decode('utf-8', 'replace')))
+          lt = os.path.join(W, 'y700-gen3-macos', 'local.toml')
+          if os.path.exists(lt):
+              print("LOCALTOML:", b(open(lt, 'rb').read().decode('utf-8', 'replace')))
+          PY      - name: collect
         if: always()
         run: |
           set -uo pipefail
@@ -145,6 +162,7 @@ jobs:
           path: |
             ${{ github.workspace }}/ws/build_ci.log
             ${{ github.workspace }}/ws/port_build/logs/*.log
+
 
 
 
