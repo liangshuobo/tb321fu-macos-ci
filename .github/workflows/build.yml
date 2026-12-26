@@ -52,6 +52,19 @@ jobs:
           git -C "$W/refs/UniXNU" checkout -q "$UNIXNU_PIN" 2>/dev/null || git -C "$W/refs/UniXNU" checkout -q main
           echo "UniXNU HEAD: $(git -C "$W/refs/UniXNU" rev-parse HEAD)"
           git -C "$W/refs/UniXNU" submodule update --init --depth 1 -- drivers/DarwinBoot 2>/dev/null || true
+          # align the OS profile: version=27.3 but ios_version=27.0 makes the board archives
+          # build for a 27.0 deployment target and then fail their own assertion.
+          python3 - "$W/refs/UniXNU/profiles/os/macos-27.3-26C5035r/profile.toml" <<'PY'
+import sys
+p = sys.argv[1]
+t = open(p, encoding="utf-8").read()
+t2 = t.replace('"ios_version" = "27.0"', '"ios_version" = "27.3"')
+if t2 != t:
+    open(p, "w", encoding="utf-8", newline="\n").write(t2)
+    print("profile: ios_version 27.0 -> 27.3")
+else:
+    print("profile: already aligned")
+PY
           clone https://github.com/UniXNU/ShengUfs.git "$W/refs/ShengUfs" || exit 1
           git -C "$W/refs/ShengUfs" checkout -q 8f7ea0f20edef952a62233275c2e1ac659f281e2 2>/dev/null || true
           clone https://github.com/UniXNU/UniXNU-sheng.git "$W/refs/UniXNU-sheng" || exit 1
