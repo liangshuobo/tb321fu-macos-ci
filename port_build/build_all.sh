@@ -403,6 +403,22 @@ ok "compile records available"
 # 10. device kernel archives — run from inside $TREE, but UNIXNU_DEVICE=$DEV_REPO
 #     (that is why DEVICE.parent resolves to $W and refs/**, .cache/** land correctly).
 # -----------------------------------------------------------------------------
+# Root digests/UUIDs: this UniXNU revision's macOS profile carries no [root] digests,
+# so take the six values from the device's signed policy records instead.
+if [ -z "${UNIXNU_ROOT_OS_SHA256:-}" ]; then
+  eval "$(python3 - "$DEV_REPO/scripts/policies/macos-27.3-26C5035r" <<'PY'
+import json, shlex, sys
+root = sys.argv[1]
+lines = []
+for name, var in (("OS", "OS"), ("SystemOS", "SYSTEMOS"), ("App", "APP")):
+    d = json.load(open("%s/%s/verification.json" % (root, name), encoding="utf-8"))
+    lines.append("export UNIXNU_ROOT_%s_SHA256=%s" % (var, shlex.quote(d["image_sha256"])))
+    lines.append("export UNIXNU_ROOT_%s_UUID=%s" % (var, shlex.quote(d["volume_uuid"])))
+print("\n".join(lines))
+PY
+)"
+  ok "root digests from device policy records: OS=${UNIXNU_ROOT_OS_SHA256:0:12} SystemOS=${UNIXNU_ROOT_SYSTEMOS_SHA256:0:12} App=${UNIXNU_ROOT_APP_SHA256:0:12}"
+fi
 stage "build libTbSourceStorage.a (UFS hard-lock + VerifiedRoot policies)"
 run source-storage env -u SDKROOT python3 "$TREE/scripts/build-tb321fu-source-storage.py"
 need_file "$TREE/build/tb321fu-source-storage/libTbSourceStorage.a"
