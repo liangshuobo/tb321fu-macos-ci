@@ -418,6 +418,10 @@ print("\n".join(lines))
 PY
 )"
   ok "root digests from device policy records: OS=${UNIXNU_ROOT_OS_SHA256:0:12} SystemOS=${UNIXNU_ROOT_SYSTEMOS_SHA256:0:12} App=${UNIXNU_ROOT_APP_SHA256:0:12}"
+  # Gate-1 build: the full signed policy manifest (manifest.bin) is not in the repo,
+  # so let the block hash tables ship inside userdata instead.
+  export XNU_SOURCE_STORAGE_TABLES="${XNU_SOURCE_STORAGE_TABLES:-userdata}"
+  ok "source-storage tables -> $XNU_SOURCE_STORAGE_TABLES"
 fi
 stage "build libTbSourceStorage.a (UFS hard-lock + VerifiedRoot policies)"
 run source-storage env -u SDKROOT python3 "$TREE/scripts/build-tb321fu-source-storage.py"
