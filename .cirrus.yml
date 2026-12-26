@@ -73,14 +73,15 @@ task:
     python3 "$REPO/apply_ci_patches.py" "$W"
     cd "$W"
     bash "$REPO/port_build/build_all.sh" 2>&1 | tee "$W/build_cirrus.log"
-  artifacts_script: |
-    set +e
-    OUT="$REPO/artifacts_out"
-    mkdir -p "$OUT"
-    cp -a "$W"/out_images/. "$OUT"/ 2>/dev/null
-    cp -a "$W"/build_cirrus.log "$OUT"/ 2>/dev/null
-    mkdir -p "$OUT/logs" && cp -a "$W"/port_build/logs/. "$OUT/logs"/ 2>/dev/null
-    ls -lR "$OUT" | head -40
+  always:
+    artifacts_script: |
+      set +e
+      OUT="$REPO/artifacts_out"
+      mkdir -p "$OUT"
+      cp -a "$W"/out_images/. "$OUT"/ 2>/dev/null
+      cp -a "$W"/build_cirrus.log "$OUT"/ 2>/dev/null
+      mkdir -p "$OUT/logs" && cp -a "$W"/port_build/logs/. "$OUT/logs"/ 2>/dev/null
+      ls -lR "$OUT" | head -40
   artifacts:
     path: "artifacts_out"
     expire_in: 5 days
