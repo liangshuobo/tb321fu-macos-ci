@@ -452,6 +452,14 @@ ok "SILICIUM_UEFI.fd + TianoCompress present"
 # -----------------------------------------------------------------------------
 # 13. GPU userspace bundle (pack:38/503-507 requires it even for --live-only)
 # -----------------------------------------------------------------------------
+if [ "$METAL_BACKEND" = "nmv2" ]; then
+  if [ ! -d "$W/.cache/nm-mesa-macos27-build" ] || [ ! -d "$W/.cache/nm-mesa-85fda3b36405" ]; then
+    if [ -d "$W/refs/Metal2Adreno" ]; then
+      warn "nmv2 needs prebuilt Mesa archives (absent); falling back to the m2a backend"
+      METAL_BACKEND=m2a
+    fi
+  fi
+fi
 stage "GPU bundle ($METAL_BACKEND)"
 if [ "$METAL_BACKEND" = "nmv2" ]; then
   need_dir "$W/refs/NativeMetal"          # build-tb321fu-native-metal.py:31
