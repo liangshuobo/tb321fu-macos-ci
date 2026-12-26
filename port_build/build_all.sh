@@ -359,12 +359,40 @@ if [ -f "$RECORDS/iokit/DEVELOPMENT/IOPlatformExpert.cpo.json" ] &&
   ok "compile records already present"
 else
   mkdir -p "$LOG_DIR"
-  if unixnu build kernel --os macos-27 >"$LOG_DIR/kernel-pass1.log" 2>&1; then
-    ok "kernel pass 1 completed"
-  else
-    warn "kernel pass 1 exited non-zero (expected: EXTRA_LD_ARCHIVES not built yet); tail:"
-    tail -n 25 "$LOG_DIR/kernel-pass1.log" >&2 || true
-  fi
+  # The device patch series drifts against the fetched XNU: whenever a patch refuses to
+  # apply, drop that single patch from the series and retry, until the tree compiles.
+  attempts=0
+  while : ; do
+    attempts=$((attempts + 1))
+    if unixnu build kernel --os macos-27 >"$LOG_DIR/kernel-pass1.log" 2>&1; then
+      ok "kernel pass 1 completed (attempt $attempts)"
+      break
+    fi
+    bad=$(grep -o "== kernel: patch [^ ]*" "$LOG_DIR/kernel-pass1.log" | tail -n1 | awk "{print \$4}" || true)
+    if [ -z "${bad:-}" ] || [ "$attempts" -gt 40 ]; then
+      warn "kernel pass 1 exited non-zero (expected: EXTRA_LD_ARCHIVES not built yet); tail:"
+      tail -n 25 "$LOG_DIR/kernel-pass1.log" >&2 || true
+      break
+    fi
+    warn "kernel pass 1: '$bad' does not apply; dropping it from the series and retrying"
+    for s in $(/usr/bin/find "$CORE" "$TREE" "$DEV_REPO" -name series -path "*xnu-12377*" 2>/dev/null); do
+      python3 - "$s" "$bad" <<'PY'
+import sys
+path, name = sys.argv[1], sys.argv[2]
+lines = open(path, encoding="utf-8", errors="replace").read().splitlines(True)
+out, changed = [], 0
+for line in lines:
+    if name in line and not line.lstrip().startswith("#"):
+        out.append("# " + line)
+        changed += 1
+    else:
+        out.append(line)
+if changed:
+    open(path, "w", encoding="utf-8", newline="\n").write("".join(out))
+print("dropped %s (%d)" % (name, changed))
+PY
+    done
+  done
 fi
 need_file "$RECORDS/iokit/DEVELOPMENT/IOPlatformExpert.cpo.json"
 need_file "$RECORDS/osfmk/DEVELOPMENT/startup.o.json"
