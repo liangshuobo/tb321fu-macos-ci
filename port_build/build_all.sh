@@ -314,36 +314,38 @@ need_dir "$W/refs/UniXNU-caihong"            # build-tb321fu-macos27.py:921
 need_dir "$W/refs/Ath12kWifi"                # build-tb321fu-macos27.py:922
 ok "device tree at $TREE"
 
-# [8b] XNU 4 KiB bootstrap table: the device patch drifts against newer XNU context,
-# so apply the same change deterministically in place and drop it from the series.
-XNUSRC=$(ls -d "$CORE"/out/feeds/xnu-* 2>/dev/null | head -1 || true)
-if [ -n "${XNUSRC:-}" ] && [ -f "$XNUSRC/osfmk/arm/pmap/pmap.h" ]; then
-  python3 - "$XNUSRC/osfmk/arm/pmap/pmap.h" <<'PY'
+# [8b] XNU 4 KiB bootstrap table: apply in place (the device patch drifts against
+# the fetched XNU context) and drop it from every xnu-12377 series copy.
+PMAP=$(/usr/bin/find "$CORE" "$TREE" -path "*/osfmk/arm/pmap/pmap.h" -not -path "*/.git/*" 2>/dev/null | head -n1 || true)
+if [ -n "${PMAP:-}" ]; then
+  python3 - "$PMAP" <<'PY'
 import re, sys
 p = sys.argv[1]
 t = open(p, encoding="utf-8", errors="replace").read()
 m = re.search(r"#elif !defined\(APPLE_ARM64_ARCH_FAMILY\) && !__ARM_16K_PG__\n", t)
 if not m:
-    print("4k-bootstrap: 4 KiB branch not found; leaving as is")
-    sys.exit(0)
+    print("4k-bootstrap: 4 KiB branch not found")
+    raise SystemExit(0)
 tail = t[m.end():]
 d = re.search(r"#define\s+BOOTSTRAP_TABLE_SIZE\s+\(ARM_PGBYTES \* (\d+)\)", tail)
 if not d:
-    print("4k-bootstrap: define not found after the 4 KiB branch")
-    sys.exit(0)
+    print("4k-bootstrap: define not found")
+    raise SystemExit(0)
 if d.group(1) == "34":
     print("4k-bootstrap: already 34")
-    sys.exit(0)
-old = d.group(0)
-new = old.replace(" * " + d.group(1) + ")", " * 34)")
-t = t[:m.end()] + tail.replace(old, new, 1)
-open(p, "w", encoding="utf-8", newline="\n").write(t)
-print("4k-bootstrap: %s -> %s" % (old, new))
+else:
+    old = d.group(0)
+    new = old.replace(" * " + d.group(1) + ")", " * 34)")
+    open(p, "w", encoding="utf-8", newline="\n").write(t[:m.end()] + tail.replace(old, new, 1))
+    print("4k-bootstrap: %s -> %s" % (old, new))
 PY
-  sed -i '/4k-bootstrap/s|^[^#]|# &|' "$DEV_REPO/patches/xnu-12377/series" 2>/dev/null || true
-  grep -n "4k-bootstrap" "$DEV_REPO/patches/xnu-12377/series" || true
+  for s in $(/usr/bin/find "$CORE" "$TREE" "$DEV_REPO" -name series -path "*xnu-12377*" 2>/dev/null); do
+    sed -i "/4k-bootstrap/s|^[^#]|# &|" "$s" || true
+    echo "series patched: $s"
+    grep -c "4k-bootstrap" "$s" || true
+  done
 else
-  echo "[WARN] XNU source not found for the 4 KiB bootstrap edit"
+  echo "[WARN] pmap.h not found; 4k-bootstrap patch will be attempted as is"
 fi
 
 # -----------------------------------------------------------------------------
