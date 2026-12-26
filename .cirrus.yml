@@ -1,0 +1,86 @@
+# Cirrus CI — second build lane for the Nothing1024/y700-gen3-macos port (TB321FU)
+# macOS runner images: ghcr.io/cirruslabs/macos-runner:{tahoe,sequoia,sonoma}
+task:
+  name: build-macos27
+  macos_instance:
+    image: ghcr.io/cirruslabs/macos-runner:tahoe
+  timeout_in: 300m
+  env:
+    W: $CIRRUS_WORKING_DIR/ws
+    REPO: $CIRRUS_WORKING_DIR
+    UNIXNU_IOS_VERSION: "27.3"
+    UNIXNU_IPSW_BUILD: "26C5035r"
+    UNIXNU_XNU_TARGET: "macosx"
+    UNIXNU_XNU_ARCH: "arm64e"
+    UNIXNU_DEVICE: $CIRRUS_WORKING_DIR/ws/y700-gen3-macos
+    TAG: wave6_cirrus
+    TB321FU_DATA_GIB: "13"
+  info_script: |
+    sw_vers
+    xcodebuild -version || true
+    xcrun --sdk iphoneos --show-sdk-path || true
+    df -h /
+  install_script: |
+    set -euo pipefail
+    brew install llvm mtools autoconf meson ninja dtc cmake unifdef 2>&1 | tail -5
+    python3 --version
+  build_script: |
+    set -euo pipefail
+    export PATH="$(brew --prefix llvm)/bin:$PATH"
+    mkdir -p "$W/refs"
+    clone() {
+      url="$1"; dest="$2"; br="${3:-}"
+      for i in 1 2 3; do
+        if [ -n "$br" ]; then
+          git clone --depth 1 -b "$br" "$url" "$dest" && return 0
+        else
+          git clone "$url" "$dest" && return 0
+        fi
+        echo "clone $url failed ($i)"; rm -rf "$dest"; sleep 5
+      done
+      return 1
+    }
+    clone https://github.com/Nothing1024/y700-gen3-macos.git "$W/y700-gen3-macos"
+    clone https://github.com/wzfh001/unixnu-y700-gen3.git "$W/wz-overlay"
+    clone https://github.com/UniXNU/UniXNU.git "$W/refs/UniXNU"
+    git -C "$W/refs/UniXNU" fetch --depth 1 origin 4a9aab78c1f42c1819ad8e994da7743e4ad1e14a || true
+    git -C "$W/refs/UniXNU" checkout -q 4a9aab78c1f42c1819ad8e994da7743e4ad1e14a 2>/dev/null || git -C "$W/refs/UniXNU" checkout -q main
+    git -C "$W/refs/UniXNU" submodule update --init --depth 1 -- drivers/DarwinBoot || true
+    if ! clone https://github.com/loolooc/UniXNU-sm8650-common.git "$W/refs/UniXNU-sm8650-common"; then
+      echo "soc clone failed; falling back to the cached tree"
+      tmp=$(mktemp -d); tar -xzf "$REPO/sm8650.tar.gz" -C "$tmp"
+      top=$(find "$tmp" -maxdepth 1 -mindepth 1 -type d | head -1)
+      mkdir -p "$W/refs/UniXNU-sm8650-common"; cp -a "$top"/. "$W/refs/UniXNU-sm8650-common"/; rm -rf "$tmp"
+    fi
+    git -C "$W/refs/UniXNU-sm8650-common" checkout -q 0ecf7ae0e65eae5f1771edf2c94d93b09b3cf0ef 2>/dev/null || true
+    git -C "$W/refs/UniXNU-sm8650-common" log -1 --format='soc %H %s' || true
+    clone https://github.com/UniXNU/ShengUfs.git "$W/refs/ShengUfs"
+    git -C "$W/refs/ShengUfs" checkout -q 8f7ea0f20edef952a62233275c2e1ac659f281e2 || true
+    clone https://github.com/UniXNU/UniXNU-sheng.git "$W/refs/UniXNU-sheng"
+    clone https://github.com/UniXNU/Ath12kWifi.git "$W/refs/Ath12kWifi"
+    clone https://github.com/UniXNU/QcaBluetooth.git "$W/refs/QcaBluetooth"
+    clone https://github.com/UniXNU/QcomIris.git "$W/refs/QcomIris"
+    clone https://github.com/UniXNU/NativeMetal.git "$W/refs/NativeMetal"
+    clone https://github.com/VeloXNU/UniXNU-qvanise.git "$W/refs/UniXNU-qvanise"
+    clone https://github.com/breezeczz/UniXNU-caihong.git "$W/refs/UniXNU-caihong"
+    clone https://github.com/UniXNU/uefi-sheng.git "$W/mu-silicium" sheng
+    mkdir -p "$W/mu-silicium/Platforms/Lenovo" "$W/mu-silicium/Resources/Configs"
+    cp -a "$W/wz-overlay/firmware/overlay/Platforms/Lenovo/." "$W/mu-silicium/Platforms/Lenovo/"
+    cp -a "$W/wz-overlay/firmware/overlay/Resources/Configs/." "$W/mu-silicium/Resources/Configs/" 2>/dev/null || true
+    tar -xzf "$REPO/vendor_blobs.tar.gz" -C "$W"
+    mkdir -p "$W/vendor_blobs"
+    mv "$W/staged" "$W/vendor_extracted" "$W/vendor_blobs"/
+    python3 "$REPO/apply_ci_patches.py" "$W"
+    cd "$W"
+    bash "$REPO/port_build/build_all.sh" 2>&1 | tee "$W/build_cirrus.log"
+  artifacts_script: |
+    set +e
+    OUT="$REPO/artifacts_out"
+    mkdir -p "$OUT"
+    cp -a "$W"/out_images/. "$OUT"/ 2>/dev/null
+    cp -a "$W"/build_cirrus.log "$OUT"/ 2>/dev/null
+    mkdir -p "$OUT/logs" && cp -a "$W"/port_build/logs/. "$OUT/logs"/ 2>/dev/null
+    ls -lR "$OUT" | head -40
+  artifacts:
+    path: "artifacts_out"
+    expire_in: 5 days
