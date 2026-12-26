@@ -297,6 +297,7 @@ run sensor-reg env -u SDKROOT python3 "$DEV_REPO/scripts/stage-tb321fu-sensor-re
 stage "unixnu defconfig (--os macos-27)"
 DEV_REPO_REL="$(python3 -c 'import os,sys;print(os.path.relpath(sys.argv[1],sys.argv[2]))' "$DEV_REPO" "$CORE")"
 run defconfig env -u SDKROOT bash -c "cd '$CORE' && ./unixnu defconfig tb321fu_macos_defconfig -D '$DEV_REPO_REL' --os macos-27"
+run fetch env -u SDKROOT bash -c "cd '$CORE' && ./unixnu fetch -D '$DEV_REPO_REL' --os macos-27"
 run tree env -u SDKROOT bash -c "cd '$CORE' && ./unixnu tree -D '$DEV_REPO_REL' --os macos-27"
 # --os macos-27 may resolve to a different output directory than the literal profile name.
 if [ ! -d "$TREE" ]; then
