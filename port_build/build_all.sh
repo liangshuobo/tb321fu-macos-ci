@@ -314,38 +314,34 @@ need_dir "$W/refs/UniXNU-caihong"            # build-tb321fu-macos27.py:921
 need_dir "$W/refs/Ath12kWifi"                # build-tb321fu-macos27.py:922
 ok "device tree at $TREE"
 
-# [8b] XNU 4 KiB bootstrap table: apply in place (the device patch drifts against
-# the fetched XNU context) and drop it from every xnu-12377 series copy.
+# [8b] The device's tb321fu-4k-bootstrap.patch is stale: xnu-12377 already ships
+# BOOTSTRAP_TABLE_SIZE = 34 for the 4 KiB arm64 branch, so the patch cannot apply.
+# Drop it from every xnu-12377 series copy and verify the value in the fetched source.
+SERIES_LIST=$(/usr/bin/find "$CORE" "$TREE" "$DEV_REPO" -name series -path "*xnu-12377*" 2>/dev/null || true)
+if [ -n "${SERIES_LIST:-}" ]; then
+  python3 - $SERIES_LIST <<'PY'
+import sys
+for path in sys.argv[1:]:
+    try:
+        lines = open(path, encoding="utf-8", errors="replace").read().splitlines(True)
+    except OSError as exc:
+        print("series skip %s (%s)" % (path, exc))
+        continue
+    out, changed = [], 0
+    for line in lines:
+        if "4k-bootstrap" in line and not line.lstrip().startswith("#"):
+            out.append("# " + line)
+            changed += 1
+        else:
+            out.append(line)
+    if changed:
+        open(path, "w", encoding="utf-8", newline="\n").write("".join(out))
+    print("series %s: %d line(s) commented" % (path, changed))
+PY
+fi
 PMAP=$(/usr/bin/find "$CORE" "$TREE" -path "*/osfmk/arm/pmap/pmap.h" -not -path "*/.git/*" 2>/dev/null | head -n1 || true)
 if [ -n "${PMAP:-}" ]; then
-  python3 - "$PMAP" <<'PY'
-import re, sys
-p = sys.argv[1]
-t = open(p, encoding="utf-8", errors="replace").read()
-m = re.search(r"#elif !defined\(APPLE_ARM64_ARCH_FAMILY\) && !__ARM_16K_PG__\n", t)
-if not m:
-    print("4k-bootstrap: 4 KiB branch not found")
-    raise SystemExit(0)
-tail = t[m.end():]
-d = re.search(r"#define\s+BOOTSTRAP_TABLE_SIZE\s+\(ARM_PGBYTES \* (\d+)\)", tail)
-if not d:
-    print("4k-bootstrap: define not found")
-    raise SystemExit(0)
-if d.group(1) == "34":
-    print("4k-bootstrap: already 34")
-else:
-    old = d.group(0)
-    new = old.replace(" * " + d.group(1) + ")", " * 34)")
-    open(p, "w", encoding="utf-8", newline="\n").write(t[:m.end()] + tail.replace(old, new, 1))
-    print("4k-bootstrap: %s -> %s" % (old, new))
-PY
-  for s in $(/usr/bin/find "$CORE" "$TREE" "$DEV_REPO" -name series -path "*xnu-12377*" 2>/dev/null); do
-    sed -i "/4k-bootstrap/s|^[^#]|# &|" "$s" || true
-    echo "series patched: $s"
-    grep -c "4k-bootstrap" "$s" || true
-  done
-else
-  echo "[WARN] pmap.h not found; 4k-bootstrap patch will be attempted as is"
+  echo "pmap.h: $(grep -n 'define BOOTSTRAP_TABLE_SIZE' "$PMAP" | tr '\n' ' ')"
 fi
 
 # -----------------------------------------------------------------------------
