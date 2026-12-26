@@ -422,6 +422,10 @@ PY
   # so let the block hash tables ship inside userdata instead.
   export XNU_SOURCE_STORAGE_TABLES="${XNU_SOURCE_STORAGE_TABLES:-userdata}"
   ok "source-storage tables -> $XNU_SOURCE_STORAGE_TABLES"
+  # The 27.3 profile pairs version=27.3 with ios_version=27.0; force the deployment
+  # target so the built objects report 27.3 and pass the board.json assertion.
+  export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-27.3}"
+  export IPHONEOS_DEPLOYMENT_TARGET="${IPHONEOS_DEPLOYMENT_TARGET:-27.3}"
 fi
 stage "build libTbSourceStorage.a (UFS hard-lock + VerifiedRoot policies)"
 run source-storage env -u SDKROOT python3 "$TREE/scripts/build-tb321fu-source-storage.py"
